@@ -163,3 +163,7 @@ E or the left mouse button picks up an object. The mouse wheel sets how far away
 ## 2026-11-25 — Streamlined Grabbable settings
 
 Replaced the overlapping gravity and freeze release booleans on `Grabbable` with a single `release_mode` enum (`FALL`, `FLOAT`, `FREEZE`), dropped the redundant min/max hold-distance overrides so `hold_distance_override` widens the wheel bounds automatically, defaulted `body_mass` to `0` so existing rigid bodies keep their own mass, moved `follow_player_yaw` into Rotation, gated wheel distance and rotation snap on active movement/rotation toggles, and grayed out inactive dependent properties in the Inspector.
+
+## 2026-12-01 — Held objects ignore player collision
+
+While an object is carried, collisions and movement or camera probes between the player and the held body are turned off so pulling it close or rotating it never pushes the player around, while the object still collides normally with the level. Letting go restores player collision right away when clear, or waits until the object and the player stop overlapping.

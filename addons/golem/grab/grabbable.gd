@@ -133,6 +133,8 @@ var _saved_static_layer: int = 0
 var _saved_static_mask: int = 0
 var _saved_self_collision_mode: Dictionary = {}
 var _grab_start_position: Vector3 = Vector3.ZERO
+var _body_to_target: Transform3D = Transform3D.IDENTITY
+var _is_grabbed: bool = false
 
 
 ## Resolves the Grabbable node that owns a raycast hit collider.
@@ -171,6 +173,7 @@ func _ready() -> void:
 		_body = immediate_body
 		_target_root = _resolve_target_root()
 		_direct_body_parent = (get_parent() == _body)
+		_capture_body_to_target()
 		_body.freeze = true
 		_apply_body_mass(_body)
 		_sync_pickup_shapes(_body)
@@ -187,6 +190,7 @@ func _notification(what: int) -> void:
 
 func _exit_tree() -> void:
 	_leaving = true
+	_is_grabbed = false
 	if Engine.is_editor_hint():
 		return
 	set_grab_enabled(false)
@@ -227,13 +231,8 @@ func _sync_from_body() -> void:
 	if _direct_body_parent:
 		return
 	if not _body.freeze:
-		if not _body.top_level:
-			_body.top_level = true
-		if _target_root != null and is_instance_valid(_target_root) and _target_root != _body:
-			var kept_scale: Vector3 = _target_root.scale
-			_target_root.global_position = _body.global_position
-			_target_root.global_rotation = _body.global_rotation
-			_target_root.scale = kept_scale
+		_make_body_top_level(_body)
+		_sync_target_root_to_body(_body.global_position, _body.global_basis)
 	if _grab_area != null and is_instance_valid(_grab_area):
 		_grab_area.global_transform = _body.global_transform
 		_grab_area.force_update_transform()
@@ -336,6 +335,11 @@ func can_be_grabbed() -> bool:
 	return can_be_picked_up and _enabled and get_body() != null
 
 
+## True while the player is actively carrying this object.
+func is_grabbed() -> bool:
+	return _is_grabbed
+
+
 ## True when at least one rotation direction is enabled for this object.
 func can_rotate() -> bool:
 	return (can_rotate_horizontally or can_rotate_vertically) and rotate_speed_multiplier > 0.0
@@ -411,9 +415,9 @@ func begin_grab() -> void:
 	var body := get_body()
 	if body == null:
 		return
+	_is_grabbed = true
 	_grab_start_position = body.global_position
-	if not _direct_body_parent and not body.top_level:
-		body.top_level = true
+	_make_body_top_level(body)
 	_apply_body_mass(body)
 	body.lock_rotation = false
 	body.freeze = false
@@ -428,8 +432,7 @@ func hold(target_position: Vector3, target_basis: Basis, delta: float) -> void:
 	var body := get_body()
 	if body == null:
 		return
-	if not _direct_body_parent and not body.top_level:
-		body.top_level = true
+	_make_body_top_level(body)
 	body.freeze = false
 	body.sleeping = false
 	body.gravity_scale = 0.0
@@ -458,33 +461,29 @@ func hold(target_position: Vector3, target_basis: Basis, delta: float) -> void:
 	PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_TRANSFORM, current)
 	PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, velocity)
 	PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_ANGULAR_VELOCITY, Vector3.ZERO)
-	if not _direct_body_parent and _target_root != null and is_instance_valid(_target_root) and _target_root != body:
-		var kept_scale: Vector3 = _target_root.scale
-		_target_root.global_position = current.origin
-		_target_root.global_basis = target_basis
-		_target_root.scale = kept_scale
+	body.global_transform = current
+	_sync_target_root_to_body(current.origin, target_basis)
 	body.gravity_scale = 0.0
 
 
 ## Releases the body according to its release_mode (fall, float, or freeze), rotation lock, and optional throw velocity.
 func release(extra_velocity: Vector3) -> void:
+	_is_grabbed = false
 	var body := get_body()
 	if body == null:
 		return
 	var rid: RID = body.get_rid()
 	body.lock_rotation = lock_rotation_on_release
 	if release_mode == ReleaseMode.FREEZE:
+		var current := PhysicsServer3D.body_get_state(rid, PhysicsServer3D.BODY_STATE_TRANSFORM) as Transform3D
 		PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, Vector3.ZERO)
 		PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_ANGULAR_VELOCITY, Vector3.ZERO)
 		body.linear_velocity = Vector3.ZERO
 		body.angular_velocity = Vector3.ZERO
 		body.gravity_scale = 0.0
 		body.freeze = true
-		if not _direct_body_parent and _target_root != null and is_instance_valid(_target_root) and _target_root != body:
-			var kept_scale: Vector3 = _target_root.scale
-			_target_root.global_position = body.global_position
-			_target_root.global_rotation = body.global_rotation
-			_target_root.scale = kept_scale
+		body.global_transform = current
+		_sync_target_root_to_body(current.origin, current.basis)
 		return
 	body.freeze = false
 	body.sleeping = false
@@ -584,6 +583,7 @@ func _setup_target() -> void:
 
 	if _body == null or not is_instance_valid(_body):
 		return
+	_capture_body_to_target()
 	_body.freeze = true
 	_body.gravity_scale = 1.0
 	_apply_body_mass(_body)
@@ -594,6 +594,34 @@ func _setup_target() -> void:
 	_sync_pickup_shapes(_body)
 	_apply_grab_area_layers()
 	target_body_ready.emit(_body)
+
+
+func _capture_body_to_target() -> void:
+	if _direct_body_parent or _body == null or _target_root == null or _target_root == _body:
+		_body_to_target = Transform3D.IDENTITY
+		return
+	var unscaled_body := Transform3D(_body.global_basis.orthonormalized(), _body.global_position)
+	var unscaled_target := Transform3D(_target_root.global_basis.orthonormalized(), _target_root.global_position)
+	_body_to_target = unscaled_body.affine_inverse() * unscaled_target
+
+
+func _make_body_top_level(body: RigidBody3D) -> void:
+	if _direct_body_parent or body.top_level:
+		return
+	var world_xf: Transform3D = body.global_transform
+	body.top_level = true
+	body.global_transform = world_xf
+
+
+func _sync_target_root_to_body(body_origin: Vector3, body_basis: Basis) -> void:
+	if _direct_body_parent or _target_root == null or not is_instance_valid(_target_root) or _target_root == _body:
+		return
+	var kept_scale: Vector3 = _target_root.scale
+	var unscaled_body := Transform3D(body_basis.orthonormalized(), body_origin)
+	var unscaled_target: Transform3D = unscaled_body * _body_to_target
+	_target_root.global_position = unscaled_target.origin
+	_target_root.global_basis = unscaled_target.basis
+	_target_root.scale = kept_scale
 
 
 func _find_child_body(root: Node) -> PhysicsBody3D:

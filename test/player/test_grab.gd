@@ -585,6 +585,149 @@ func test_validate_property_marks_inactive_dependents_read_only() -> void:
 	node.queue_free()
 
 
+func test_held_object_does_not_push_player_when_pulled_close_or_rotated() -> void:
+	var rig := await _make_rig(1.5)
+	var player: CharacterBody3D = rig["player"]
+	var grab: PlayerGrab = rig["grab"]
+	var body: RigidBody3D = rig["body"]
+	var area: Grabbable = rig["area"]
+
+	assert_bool(area.is_grabbed()).is_false()
+	assert_bool(grab.is_ignoring_body(body)).is_false()
+
+	await _press_action("interact")
+	await _release_action("interact")
+	assert_bool(grab.is_holding()).is_true()
+	assert_bool(area.is_grabbed()).is_true()
+	assert_bool(grab.is_ignoring_body(body)).is_true()
+	assert_bool(grab.excluded_probe_rids().has(body.get_rid())).is_true()
+
+	grab.min_hold_distance = 0.0
+	grab.hold_distance = 0.0
+	var torso := player.global_position + Vector3(0.0, 0.9, 0.0)
+	_place_body(body, torso)
+	for _step: int in 6:
+		grab.apply_mouse_look(Vector2(120.0, 60.0))
+		player.velocity = Vector3.ZERO
+		player.move_and_slide()
+		await get_tree().physics_frame
+
+	assert_float(Vector2(player.global_position.x, player.global_position.z).length()).is_less(0.02)
+	var probe_hit: Dictionary = player.call(
+		"cast_ray",
+		torso + Vector3(-2.0, 0.0, 0.0),
+		torso + Vector3(2.0, 0.0, 0.0)
+	)
+	assert_bool(probe_hit.is_empty()).is_true()
+
+	# Held crate still collides normally with non-player bodies on environment mask.
+	var walker := CharacterBody3D.new()
+	walker.collision_layer = 1
+	walker.collision_mask = 2
+	var walker_shape := CollisionShape3D.new()
+	var walker_box := BoxShape3D.new()
+	walker_box.size = Vector3(0.4, 0.4, 0.4)
+	walker_shape.shape = walker_box
+	walker.add_child(walker_shape)
+	_root.add_child(walker)
+	walker.global_position = body.global_position + Vector3(-1.5, 0.0, 0.0)
+	var hit := walker.move_and_collide(Vector3(2.5, 0.0, 0.0))
+	walker.free()
+	assert_object(hit).is_not_null()
+
+	await _release_held(grab)
+
+
+func test_releasing_clear_of_player_restores_collision_immediately() -> void:
+	var rig := await _make_rig(2.0)
+	var player: CharacterBody3D = rig["player"]
+	var grab: PlayerGrab = rig["grab"]
+	var body: RigidBody3D = rig["body"]
+	var area: Grabbable = rig["area"]
+	var view: Camera3D = rig["view"]
+	var forward := -view.global_basis.z
+
+	area.release_mode = Grabbable.ReleaseMode.FREEZE
+	await _press_action("interact")
+	await _release_action("interact")
+	grab.hold_distance = 2.0
+	for _step: int in 4:
+		await get_tree().physics_frame
+	assert_bool(grab.is_ignoring_body(body)).is_true()
+
+	await _press_action("interact")
+	assert_bool(grab.is_holding()).is_false()
+	assert_bool(area.is_grabbed()).is_false()
+	assert_bool(grab.is_ignoring_body(body)).is_false()
+	await _release_action("interact")
+
+	_place_body(body, player.global_position + forward * 1.1 + Vector3(0.0, 0.9, 0.0))
+	var hit := player.move_and_collide(forward * 1.5)
+	assert_object(hit).is_not_null()
+	assert_object(hit.get_collider()).is_same(body)
+
+
+func test_releasing_while_overlapping_player_waits_until_clear_for_freeze_and_fall() -> void:
+	var rig := await _make_rig(1.5)
+	var player: CharacterBody3D = rig["player"]
+	var grab: PlayerGrab = rig["grab"]
+	var body: RigidBody3D = rig["body"]
+	var area: Grabbable = rig["area"]
+	var view: Camera3D = rig["view"]
+
+	# 1. ReleaseMode.FREEZE while overlapping player capsule.
+	area.release_mode = Grabbable.ReleaseMode.FREEZE
+	grab.min_hold_distance = 0.0
+	await _press_action("interact")
+	await _release_action("interact")
+	grab.hold_distance = 0.0
+	_place_body(body, player.global_position + Vector3(0.0, 0.9, 0.0))
+	await get_tree().physics_frame
+
+	await _press_action("interact")
+	await _release_action("interact")
+	assert_bool(grab.is_holding()).is_false()
+	assert_bool(body.freeze).is_true()
+	assert_bool(grab.is_ignoring_body(body)).is_true()
+
+	# Player can walk freely out of the overlapping frozen crate without colliding.
+	var exit_hit := player.move_and_collide(Vector3(0.0, 0.0, 2.5))
+	assert_object(exit_hit).is_null()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	assert_bool(grab.is_ignoring_body(body)).is_false()
+
+	# Once clear, walking back into the frozen crate collides solidly again.
+	var return_hit := player.move_and_collide(Vector3(0.0, 0.0, -2.5))
+	assert_object(return_hit).is_not_null()
+	assert_object(return_hit.get_collider()).is_same(body)
+
+	# 2. ReleaseMode.FALL while overlapping player capsule.
+	player.global_position = Vector3.ZERO
+	var forward := -view.global_basis.z
+	_place_body(body, view.global_position + forward * 1.5)
+	area.release_mode = Grabbable.ReleaseMode.FALL
+	grab.hold_distance = 1.5
+	await get_tree().physics_frame
+
+	await _press_action("interact")
+	await _release_action("interact")
+	assert_bool(grab.is_holding()).is_true()
+	grab.hold_distance = 0.0
+	_place_body(body, player.global_position + Vector3(0.0, 0.9, 0.0))
+	await get_tree().physics_frame
+
+	await _press_action("interact")
+	await _release_action("interact")
+	assert_bool(grab.is_holding()).is_false()
+	assert_bool(grab.is_ignoring_body(body)).is_true()
+
+	player.global_position = Vector3(4.0, 0.0, 0.0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	assert_bool(grab.is_ignoring_body(body)).is_false()
+
+
 func _make_player_rig() -> Dictionary:
 	_root = Node3D.new()
 	add_child(_root)
