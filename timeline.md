@@ -167,3 +167,7 @@ Replaced the overlapping gravity and freeze release booleans on `Grabbable` with
 ## 2026-12-01 — Held objects ignore player collision
 
 While an object is carried, collisions and movement or camera probes between the player and the held body are turned off so pulling it close or rotating it never pushes the player around, while the object still collides normally with the level. Letting go restores player collision right away when clear, or waits until the object and the player stop overlapping.
+
+## 2026-12-02 — Crosshair scales with the window
+
+The pickup mark is drawn for a 1080-tall window and grows or shrinks with the window height. A dark edge sits behind the white circle so it stays easy to see on bright surfaces.

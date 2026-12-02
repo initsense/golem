@@ -242,7 +242,9 @@ func test_crosshair_fills_and_gains_a_ring() -> void:
 	plain.global_position = view.global_position + view.global_basis.x * 6.0
 	await _press_action("interact")
 	assert_int(mark.mark).is_equal(GrabCrosshair.Mark.HELD)
-	assert_float(mark.inner_radius).is_equal(6.0)
+	assert_float(mark.inner_radius).is_equal(11.0)
+	var expected_scale := 1.0 if mark.size.y < 2.0 else mark.size.y / GrabCrosshair.REFERENCE_HEIGHT
+	assert_float(mark.resolution_scale()).is_equal(expected_scale)
 	await _release_action("interact")
 
 
