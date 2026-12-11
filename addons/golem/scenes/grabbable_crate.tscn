@@ -1,6 +1,6 @@
-[gd_scene load_steps=5 format=3 uid="uid://cgrabbablecrate01"]
+[gd_scene format=3 uid="uid://be645nsymv533"]
 
-[ext_resource type="Script" path="res://addons/golem/grab/grabbable.gd" id="1_grab"]
+[ext_resource type="Script" uid="uid://ddqbt5q7piv7g" path="res://addons/golem/grab/grabbable.gd" id="1_grab"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_crate"]
 albedo_color = Color(0.72, 0.48, 0.28, 1)
@@ -10,18 +10,18 @@ material = SubResource("StandardMaterial3D_crate")
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_crate"]
 
-[node name="Crate" type="RigidBody3D"]
+[node name="Crate" type="RigidBody3D" unique_id=835644399]
+editor_description = "A crate the player can bump. The child volume is what the crosshair picks up, and that volume does not block the body."
 collision_layer = 2
 collision_mask = 2
 freeze = true
-editor_description = "A crate the player can bump. The child volume is what the crosshair picks up, and that volume does not block the body."
 
-[node name="Mesh" type="MeshInstance3D" parent="."]
+[node name="Mesh" type="MeshInstance3D" parent="." unique_id=915619453]
 mesh = SubResource("BoxMesh_crate")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=86815453]
 shape = SubResource("BoxShape3D_crate")
 
-[node name="Grabbable" type="Node3D" parent="."]
+[node name="Grabbable" type="Node3D" parent="." unique_id=327689043]
 editor_description = "The volume the player picks up. It does not block the body."
 script = ExtResource("1_grab")

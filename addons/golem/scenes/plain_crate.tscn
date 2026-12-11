@@ -1,4 +1,4 @@
-[gd_scene load_steps=4 format=3 uid="uid://cplaincrate0001"]
+[gd_scene format=3 uid="uid://hpxei6fshki"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_plain"]
 albedo_color = Color(0.55, 0.57, 0.6, 1)
@@ -8,14 +8,14 @@ material = SubResource("StandardMaterial3D_plain")
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_plain"]
 
-[node name="PlainCrate" type="RigidBody3D"]
+[node name="PlainCrate" type="RigidBody3D" unique_id=1217971299]
+editor_description = "A crate with no pickup volume. Pointing at it leaves the crosshair a hollow circle."
 collision_layer = 2
 collision_mask = 2
 freeze = true
-editor_description = "A crate with no pickup volume. Pointing at it leaves the crosshair a hollow circle."
 
-[node name="Mesh" type="MeshInstance3D" parent="."]
+[node name="Mesh" type="MeshInstance3D" parent="." unique_id=487722224]
 mesh = SubResource("BoxMesh_plain")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=961217135]
 shape = SubResource("BoxShape3D_plain")

@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="GolemPreset" format=3]
+[gd_resource type="Resource" script_class="GolemPreset" format=3 uid="uid://xpf2gxyf4gpw"]
 
-[ext_resource type="Script" path="res://addons/golem/scripts/golem_preset.gd" id="1_6p6vx"]
+[ext_resource type="Script" uid="uid://yng6sgsbqji7" path="res://addons/golem/scripts/golem_preset.gd" id="1_6p6vx"]
 
 [resource]
 script = ExtResource("1_6p6vx")
