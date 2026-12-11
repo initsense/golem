@@ -171,3 +171,7 @@ While an object is carried, collisions and movement or camera probes between the
 ## 2026-12-02 — Crosshair scales with the window
 
 The pickup mark is drawn for a 1080-tall window and grows or shrinks with the window height. A dark edge sits behind the white circle so it stays easy to see on bright surfaces.
+
+## 2026-12-11 — Footsteps can be turned off
+
+Can Hear Footsteps mutes walk and run footsteps and the landing impact. It stays on by default, and Escape can turn it off.

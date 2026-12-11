@@ -20,7 +20,7 @@ Open the project in Godot 4.7 and run it. The mouse is captured when the player 
 - Y show or capture the mouse
 - O and L zoom the third-person camera
 - I and K change the field of view. Can Speed Fov makes the view widen with speed instead of the flat walk and run bonuses. Can Turn Lean rolls the view a little when you turn the mouse while moving. Can View Noise adds a small shake that grows with speed and is larger in the air. Each one can be turned off in the Escape menu
-- Escape opens and closes the options menu
+- Escape opens and closes the options menu. Can Hear Footsteps turns off footstep and landing sounds
 
 The debug readout is part of the player scene and starts hidden. It can show the current state and a few movement numbers when that layer is turned visible. A small crosshair sits on its own layer, so it stays visible while that readout is hidden. It is a hollow circle. Pointing at a grabbable object fills that same circle. While an object is held, the filled circle stays the same size and a ring appears outside it.
 
